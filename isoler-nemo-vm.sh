@@ -3,10 +3,21 @@
 set -euo pipefail
 d=$(dirname -- "$(realpath -e -- "$0")")
 b=/2tb/anasoft/LesBin/0.15
-p="$b/preuves/vm-base"
-ssh=("$d/ssh-vm.sh" 22015 anon)
-for i in {1..120}; do test -s "$p/retour-profil.log" && break; sleep 2; done
-test -s "$p/retour-profil.log"
+port=${1:-22015}
+name=${2:-base}
+p="$b/preuves/vm-$name"
+mkdir -p "$p"
+ssh=("$d/ssh-vm.sh" "$port" anon)
+for i in {1..120}; do
+    if [[ "$name" == base && ! -s "$p/retour-profil.log" ]]; then
+        sleep 2
+        continue
+    fi
+    if "${ssh[@]}" 'test "$(sudo cat /sys/class/dmi/id/product_serial)" = lesbin-ssh-test && DISPLAY=:0 xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"'; then
+        break
+    fi
+    sleep 2
+done
 "${ssh[@]}" 'cat > /tmp/lesbin-mesures.py' < "$d/mesurer-session.py"
 "${ssh[@]}" 'bash -s' <<'GUEST' >"$p/nemo-isole.tsv"
 set -euo pipefail

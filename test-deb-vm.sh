@@ -18,7 +18,9 @@ sha256sum "$1"
 deb-install "$1"
 distrobox enter ubuntu-deb -- sh -ec 'dpkg-query -W hello; command -v hello; hello'
 echo 'PASS .deb Ubuntu APT'
-deb-install --native "$1"
+xbps-query -L
+# Réponse à la confirmation d'installation XBPS dans cette VM de test.
+printf 'y\n' | deb-install --native "$1"
 xbps-query -p pkgver hello
 /usr/bin/hello
 echo 'PASS .deb natif XBPS'
