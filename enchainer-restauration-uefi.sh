@@ -5,7 +5,8 @@ d=$(dirname -- "$(realpath -e -- "$0")")
 root=/2tb/anasoft/LesBin/0.15
 installed="$root/preuves/vm-reprise-uefi"
 rescue="$root/preuves/vm-reprise-secours"
-iso="$root/candidate-boot-info/lesbin-0.15-x86_64.iso"
+build="$root/candidate-minihud"
+iso="$build/lesbin-0.15-x86_64.iso"
 credential="$root/build/reprise-uefi-credential"
 tool="$root/build/outils/usr"
 export SSHPASS=$(<"$credential")
@@ -13,8 +14,12 @@ guest=("$d/ssh-vm.sh" 22026 lesbintest)
 live=("$d/ssh-vm.sh" 22027 anon)
 mkdir -p "$rescue"
 test ! -e "$rescue/test.qcow2"
-test -s "$iso"
-grep -Fx 'lesbin-0.15-x86_64.iso: OK' "${iso%/*}/preuves/verification-iso.log"
+for _ in {1..160}; do
+    [[ -s "$build/iso.json" ]] && break
+    sleep 3
+done
+test -s "$build/iso.json"
+(cd "$build" && sha256sum -c lesbin-0.15-x86_64.iso.sha256) | tee "$build/preuves/verification-iso.log"
 
 ready=0
 for _ in {1..120}; do
@@ -64,7 +69,9 @@ test "$ready" -eq 1
     test -d /sys/firmware/efi
     test -x /usr/libexec/lesbin/publish-boot-info
     xbps-query -p pkgver zstd
-    echo "PASS démarrage live UEFI de candidate-boot-info"
+    test -x /etc/skel/Desktop/minihud-0.5-x86_64.AppImage
+    grep -F MINIHUD_APPIMAGE /usr/share/lesbin/control/view.py | head -1
+    echo "PASS démarrage live UEFI de candidate-minihud"
 ' > "$rescue/candidate-live.log"
 "${live[@]}" 'umask 077; cat > /tmp/lesbin-restaurer-systeme.sh' < "$d/restaurer-systeme-installe-vm.sh"
 "${live[@]}" 'sudo bash /tmp/lesbin-restaurer-systeme.sh' | tee "$rescue/restauration-système.log"
