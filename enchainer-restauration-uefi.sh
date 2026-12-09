@@ -59,6 +59,7 @@ for _ in {1..120}; do
 done
 test "$ready" -eq 1
 "${live[@]}" '
+    set -eu
     grep -Fx VERSION_ID=\"0.15\" /etc/os-release
     test -d /sys/firmware/efi
     test -x /usr/libexec/lesbin/publish-boot-info
