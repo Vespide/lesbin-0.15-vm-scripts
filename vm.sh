@@ -32,9 +32,13 @@ media=(-drive "file=$iso,format=raw,if=none,id=live,readonly=on,media=disk"
 ram=${LESBIN_VM_RAM:-8192}
 cpus=${LESBIN_VM_CPUS:-6}
 [[ $ram =~ ^[0-9]{4,5}$ && $cpus =~ ^[1-8]$ ]]
+cpu=max
+if [[ ${LESBIN_VM_AVX:-on} == off ]]; then
+    cpu=max,avx=off,avx2=off
+fi
 start=$(date -Ins)
 printf '%s\t%s\t%s\n' "$start" "$mode" "$iso" >>"$run/demarrages.tsv"
-exec "$qemu" -L "$tool/share/qemu" -machine q35 -accel tcg,thread=multi -cpu max -smp "$cpus" -m "$ram" \
+exec "$qemu" -L "$tool/share/qemu" -machine q35 -accel tcg,thread=multi -cpu "$cpu" -smp "$cpus" -m "$ram" \
     "${firmware[@]}" "${disk[@]}" "${media[@]}" -smbios type=1,serial=lesbin-ssh-test -vga std \
     -nic "user,model=e1000,hostfwd=tcp:127.0.0.1:$port-:22" -display none \
     -qmp "unix:$run/qmp,server=on,wait=off" -serial "file:$run/serial.log" \
