@@ -8,5 +8,5 @@ if [[ $guest == anon ]]; then
     export SSHPASS=voidlinux
 fi
 exec "$b/build/outils/usr/bin/sshpass" -e ssh -o ConnectTimeout=5 \
-    -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$b/preuves/vm-keys" \
+    -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$b/preuves/vm-keys-$port" \
     -p "$port" "$guest@127.0.0.1" "$@"
