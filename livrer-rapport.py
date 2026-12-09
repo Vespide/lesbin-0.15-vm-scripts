@@ -50,7 +50,7 @@ for title, token, *parts in [
         ('Restauration fichiers ext4','PASS restauration de fichiers réelle ext4','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
         ('Restauration fichiers Btrfs','PASS restauration de fichiers réelle btrfs','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
         ('.deb Podman rootless Ubuntu','PASS .deb Ubuntu APT','vm-uefi-install/deb.log'),
-        ('.deb conversion native','PASS .deb natif XBPS','vm-uefi-install/deb-native.log','vm-uefi-install/deb.log'),
+        ('.deb conversion native après ajout de zstd','PASS .deb natif XBPS','vm-uefi-install/deb-native-zstd-valider.log','vm-uefi-install/deb-native.log','vm-uefi-install/deb.log'),
         ('Installation Calamares UEFI','PASS installation Calamares','vm-uefi-sans-avx/installation-résultat.txt','vm-uefi-install/installation-résultat.txt'),
         ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-uefi-sans-avx/redémarrage-résultat.txt','vm-uefi-install/redémarrage-résultat.txt'),
         ('OpenGL physique sous 0.14','OpenGL renderer string: NVIDIA','gaming-materiel-hote.txt'),
@@ -63,10 +63,11 @@ for title, token, *parts in [
         checks[title] = ('FAIL', 'preuves/vm-uefi-install/calamares-qt-failure.log')
     elif title == '.deb Podman rootless Ubuntu' and 'Permission denied' in text('vm-uefi-install/deb-cache-refuse.log'):
         checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb-cache-refuse.log. Relance après réparation locale dans deb.log.')
-    elif title == '.deb conversion native' and 'BEGIN .deb natif XBPS' in text('vm-uefi-install/deb-native.log'):
+    elif title.startswith('.deb conversion native') and 'BEGIN .deb natif XBPS' in text('vm-uefi-install/deb-native.log'):
         checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb-native.log')
     else:
         checks[title] = ('SKIP', ', '.join(f'preuves/{part}' for part in parts))
+checks['.deb natif sur la première image sans zstd'] = ('FAIL', 'preuves/vm-uefi-install/deb-native-zstd-absent.log')
 checks['Installation Calamares BIOS'] = ('SKIP','Amorçage BIOS live validé. Installation BIOS non exécutée.')
 checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
 checks['Imprimante et USB matériel'] = ('SKIP','Périphériques physiques non attribués à la VM.')
