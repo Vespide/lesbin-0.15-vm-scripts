@@ -18,13 +18,15 @@ parser.add_argument('--base-commit', default='6e7815d')
 parser.add_argument('--compression', choices=('xz', 'zstd'), default='xz')
 parser.add_argument('--reprendre-racine', action='store_true',
                     help='réutiliser la précédente copie ext4 vérifiée de cette reconstruction')
+parser.add_argument('--dossier-sortie', type=Path,
+                    help='dossier destiné à une nouvelle candidate, sans remplacer la livraison')
 args = parser.parse_args()
 base = Path('/2tb/anasoft/LesBin')
 work = base/'0.15'
 repo = work/'repo'
 build = work/'build'
-evidence = work/'preuves'
-delivery = work/'livraison'
+delivery = args.dossier_sortie.resolve() if args.dossier_sortie else work/'livraison'
+evidence = delivery/'preuves' if args.dossier_sortie else work/'preuves'
 iso = base/'lesbin-0.14-x86_64.iso'
 candidate = delivery/'lesbin-0.15-x86_64.iso'
 tools = build/'outils/usr'
@@ -71,6 +73,8 @@ def loader_report(media, target):
 def main():
     if candidate.exists():
         raise FileExistsError(candidate)
+    delivery.mkdir(parents=True, exist_ok=True)
+    evidence.mkdir(parents=True, exist_ok=True)
     if digest(iso) != (base/'lesbin-0.14-x86_64.iso.sha256').read_text().split()[0]:
         raise ValueError('Image de base 0.14 différente de son empreinte publiée localement.')
     version = subprocess.check_output(['git', '-C', repo, 'rev-parse', 'HEAD'], text=True).strip()
@@ -93,7 +97,7 @@ def main():
     root.mkdir(exist_ok=True)
     staging.parent.mkdir(exist_ok=True)
     if args.reprendre_racine:
-        if not staging.is_file() or not (evidence/'overlay-rootfs.log').is_file():
+        if not staging.is_file() or not (work/'preuves/overlay-rootfs.log').is_file():
             raise ValueError('Copie ext4 vérifiée introuvable.')
     else:
         if staging.exists():
@@ -139,7 +143,7 @@ def main():
     cmd('e2fsck', '-fn', staging)
     squash = build/'squashfs-0.15.img'
     squash.unlink(missing_ok=True)
-    # La pile void-mklive reste une image ext4 dans un squashfs xz.
+    # void-mklive utilise une image ext4 contenue dans le SquashFS.
     compression = ['-Xcompression-level', '9'] if args.compression == 'zstd' else []
     cmd('mksquashfs', root, squash, '-comp', args.compression, '-b', '131072',
         '-processors', '6', '-mem', '2048M', '-all-root', '-noappend', '-no-progress', *compression)
