@@ -8,7 +8,7 @@ root = Path('/2tb/anasoft/LesBin/0.15')
 deliver = root/'livraison'
 proof = root/'preuves'
 candidate = deliver
-for image_dir in (root/'candidate-boot-info', root/'candidate-cache-zstd'):
+for image_dir in (root/'candidate-minihud', root/'candidate-boot-info', root/'candidate-cache-zstd'):
     verified = image_dir/'preuves/verification-iso.log'
     if verified.is_file() and verified.read_text().strip() == 'lesbin-0.15-x86_64.iso: OK':
         candidate = image_dir
@@ -50,7 +50,10 @@ for name, data in [('BIOS',bios),('UEFI',uefi)]:
         checks[f'{name} {label}'] = data.get(probe, ('SKIP',''))
 for title, token, *parts in [
         ('SHA-256 ISO','lesbin-0.15-x86_64.iso: OK','verification-iso-finale.log'),
-        ('14 tests backend','Ran 14 tests','tests-modules.log'),
+        ('Tests backend avec inventaire EFI','Ran 15 tests','reprise-backend-boot-info.log'),
+        ('miniHud AppImage autonome','minihud OK','vm-reprise-uefi/minihud-test-appimage.log'),
+        ('Chemins du configurateur miniHud dans Cinnamon','PASS lancement miniHud AppImage','tests-gtk-minihud.log'),
+        ('Live UEFI dernière ISO','PASS démarrage live UEFI de candidate-minihud','vm-reprise-secours/candidate-live.log'),
         ('Régressions 0.14','shortcuts, kdeconnect, docker: OK','tests-regression.log'),
         ('Cinq modules et annulation GTK','PASS gaming GTK3/Cinnamon','tests-gtk.log'),
         ('Restauration fichiers ext4','PASS restauration de fichiers réelle ext4','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
@@ -98,11 +101,15 @@ checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
 checks['Imprimante et USB matériel'] = ('SKIP','Périphériques physiques non attribués à la VM.')
 checks['Changement réel de noyau avec NVIDIA DKMS'] = ('SKIP','Matrice sur matériel dédié manquante.')
 checks['Steam et sessions de jeux représentatifs dans la candidate'] = ('SKIP','Aucun compte de jeu de test ni GPU physique attribué.')
-restored = find('PASS restauration intégrale puis redémarrage', 'vm-reprise-uefi/restauration-système.log')
+checks['Rendu Cinnamon 2D en VM installée'] = (
+    ('PASS', 'preuves/vm-reprise-uefi/console-cinnamon2d-deverrouillee.png')
+    if (proof/'vm-reprise-uefi/bureau-2d-vérifié.txt').is_file() else ('SKIP', '')
+)
+restored = find('PASS restauration intégrale puis redémarrage', 'vm-reprise-secours/redémarrage-restauré.log')
 checks['Restauration intégrale suivie d’un redémarrage'] = (
     ('PASS', restored) if restored else ('SKIP', 'Restauration ext4/Btrfs validée sur volumes de test montés en VM.')
 )
-checks['miniHud réempaqueté'] = ('SKIP','Distribution locale 0.5 détectée sur l’hôte, sources absentes du dépôt.')
+checks['miniHud dans un jeu Vulkan'] = ('SKIP','AppImage 0.5 repérée sur le média de base. Surcouche en jeu non testée.')
 checks['Reconstruction complète void-mklive depuis les dépôts'] = ('SKIP','ISO mklive 0.14 reconstruite à partir de son image de système vérifiée.')
 
 with (deliver/'RAPPORT-TESTS.tsv').open('w',newline='') as stream:
