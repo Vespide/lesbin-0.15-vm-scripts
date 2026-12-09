@@ -15,4 +15,4 @@ done
     grep -q "root=live:" /proc/cmdline &&
     test "$(sudo blockdev --getsize64 /dev/vda)" = 48318382080 &&
     lsblk -dnro NAME,SIZE,TYPE /dev/vda &&
-    DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" LANG=en_US.UTF-8 nohup sudo -E env GTK_THEME=Adwaita /usr/local/libexec/lesbin-install -d > /tmp/lesbin-calamares.log 2>&1 < /dev/null &' > "$root/calamares-lancement.log" 2>&1
+    DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" LANG=en_US.UTF-8 nohup sudo -EH env GTK_THEME=Adwaita XDG_CACHE_HOME=/root/.cache /usr/local/libexec/lesbin-install -d > /tmp/lesbin-calamares.log 2>&1 < /dev/null &' > "$root/calamares-lancement.log" 2>&1

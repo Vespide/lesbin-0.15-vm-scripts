@@ -7,7 +7,6 @@ from pathlib import Path
 root = Path('/2tb/anasoft/LesBin/0.15')
 deliver = root/'livraison'
 proof = root/'preuves'
-repo = root/'repo'
 iso = json.loads((deliver/'iso.json').read_text())
 
 
@@ -52,18 +51,23 @@ for title, token, *parts in [
         ('Restauration fichiers Btrfs','PASS restauration de fichiers réelle btrfs','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
         ('.deb Podman rootless Ubuntu','PASS .deb Ubuntu APT','vm-uefi-install/deb.log'),
         ('.deb conversion native','PASS .deb natif XBPS','vm-uefi-install/deb.log'),
-        ('Installation Calamares UEFI','PASS installation Calamares','vm-uefi-install/installation-résultat.txt'),
-        ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-uefi-install/redémarrage-résultat.txt'),
+        ('Installation Calamares UEFI','PASS installation Calamares','vm-uefi-sans-avx/installation-résultat.txt','vm-uefi-install/installation-résultat.txt'),
+        ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-uefi-sans-avx/redémarrage-résultat.txt','vm-uefi-install/redémarrage-résultat.txt'),
         ('OpenGL physique sous 0.14','OpenGL renderer string: NVIDIA','gaming-materiel-hote.txt'),
         ('Profil léger et retour standard','Profil standard restauré','vm-base/retour-profil.log'),
 ]:
     location = find(token,*parts)
     if location:
         checks[title] = ('PASS', location)
-    elif title.startswith('.deb') and 'deb\t0\t' not in text('vm-uefi-install/transactions.tsv') and text('vm-uefi-install/transactions.tsv'):
+    elif title == 'Installation Calamares UEFI' and 'segfault' in text('vm-uefi-install/calamares-qt-failure.log'):
+        checks[title] = ('FAIL', 'preuves/vm-uefi-install/calamares-qt-failure.log')
+    elif title == '.deb Podman rootless Ubuntu' and 'Permission denied' in text('vm-uefi-install/deb-cache-refuse.log'):
+        checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb-cache-refuse.log. Relance après réparation locale dans deb.log.')
+    elif title == '.deb conversion native' and 'BEGIN .deb natif XBPS' in text('vm-uefi-install/deb.log'):
         checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb.log')
     else:
         checks[title] = ('SKIP', ', '.join(f'preuves/{part}' for part in parts))
+checks['Installation Calamares BIOS'] = ('SKIP','Amorçage BIOS live validé. Installation BIOS non exécutée.')
 checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
 checks['Imprimante et USB matériel'] = ('SKIP','Périphériques physiques non attribués à la VM.')
 checks['Changement réel de noyau avec NVIDIA DKMS'] = ('SKIP','Matrice sur matériel dédié manquante.')
