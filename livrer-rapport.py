@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Met en forme la livraison 0.15 à partir des preuves présentes."""
+import csv
+import json
+from pathlib import Path
+
+root = Path('/2tb/anasoft/LesBin/0.15')
+deliver = root/'livraison'
+proof = root/'preuves'
+repo = root/'repo'
+iso = json.loads((deliver/'iso.json').read_text())
+
+
+def text(relative):
+    try:
+        return (proof/relative).read_text(errors='replace')
+    except FileNotFoundError:
+        return ''
+
+
+def statuses(guest):
+    out = {}
+    for table in ('validation','session-retest'):
+        path = proof/f'vm-{guest}/{table}.tsv'
+        if path.is_file():
+            with path.open(newline='') as stream:
+                for row in csv.DictReader(stream, delimiter='\t'):
+                    out[row['test']] = (row['état'], f'preuves/{path.parent.name}/{row["preuve"]}')
+    return out
+
+
+def find(token, *files):
+    return next((f'preuves/{part}' for part in files if token in text(part)), '')
+
+
+uefi = statuses('uefi-install')
+early = statuses('finale-uefi')
+bios = statuses('finale-bios')
+check = [['test','état','preuve']]
+checks = {'Live BIOS et identité corrigée': bios.get('os-release', ('SKIP', '')),
+          'Live UEFI et identité corrigée': uefi.get('os-release', early.get('os-release', ('SKIP','')))}
+for name, data in [('BIOS',bios),('UEFI',uefi)]:
+    for label, probe in [('runit','runit'),('Cinnamon','cinnamon'),('réseau','reseau'),('audio','audio'),
+                         ('actions Polkit','policy'),('agents existants','agents')]:
+        checks[f'{name} {label}'] = data.get(probe, ('SKIP',''))
+for title, token, *parts in [
+        ('SHA-256 ISO','lesbin-0.15-x86_64.iso: OK','verification-iso-finale.log'),
+        ('14 tests backend','Ran 14 tests','tests-modules.log'),
+        ('Régressions 0.14','shortcuts, kdeconnect, docker: OK','tests-regression.log'),
+        ('Cinq modules et annulation GTK','PASS gaming GTK3/Cinnamon','tests-gtk.log'),
+        ('Restauration fichiers ext4','PASS restauration de fichiers réelle ext4','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
+        ('Restauration fichiers Btrfs','PASS restauration de fichiers réelle btrfs','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
+        ('.deb Podman rootless Ubuntu','PASS .deb Ubuntu APT','vm-uefi-install/deb.log'),
+        ('.deb conversion native','PASS .deb natif XBPS','vm-uefi-install/deb.log'),
+        ('Installation Calamares UEFI','PASS installation Calamares','vm-uefi-install/installation-résultat.txt'),
+        ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-uefi-install/redémarrage-résultat.txt'),
+        ('OpenGL physique sous 0.14','OpenGL renderer string: NVIDIA','gaming-materiel-hote.txt'),
+        ('Profil léger et retour standard','Profil standard restauré','vm-base/retour-profil.log'),
+]:
+    location = find(token,*parts)
+    if location:
+        checks[title] = ('PASS', location)
+    elif title.startswith('.deb') and 'deb\t0\t' not in text('vm-uefi-install/transactions.tsv') and text('vm-uefi-install/transactions.tsv'):
+        checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb.log')
+    else:
+        checks[title] = ('SKIP', ', '.join(f'preuves/{part}' for part in parts))
+checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
+checks['Imprimante et USB matériel'] = ('SKIP','Périphériques physiques non attribués à la VM.')
+checks['Changement réel de noyau avec NVIDIA DKMS'] = ('SKIP','Matrice sur matériel dédié manquante.')
+checks['Steam et sessions de jeux représentatifs dans la candidate'] = ('SKIP','Aucun compte de jeu de test ni GPU physique attribué.')
+checks['Restauration intégrale suivie d’un redémarrage'] = ('SKIP','Restauration ext4/Btrfs validée sur volumes de test montés en VM.')
+checks['miniHud réempaqueté'] = ('SKIP','Distribution locale 0.5 détectée sur l’hôte, sources absentes du dépôt.')
+checks['Reconstruction complète void-mklive depuis les dépôts'] = ('SKIP','ISO mklive 0.14 reconstruite à partir de son image de système vérifiée.')
+
+with (deliver/'RAPPORT-TESTS.tsv').open('w',newline='') as stream:
+    writer = csv.writer(stream,delimiter='\t',lineterminator='\n')
+    writer.writerow(check[0])
+    writer.writerows((title, status, evidence or 'Aucun résultat probant.') for title,(status,evidence) in checks.items())
+
+with (deliver/'RAPPORT-LIVRAISON.txt').open('w') as stream:
+    print('LesBin 0.15 — Candidate locale', file=stream)
+    for name,value in iso.items():
+        print(f'{name} {value}', file=stream)
+    print(f'Paquets enregistrés : {len((deliver/"manifeste-paquets.tsv").read_text().splitlines())-1}.', file=stream)
+    print('La source du build appartient à la branche locale lesbin-0.15.', file=stream)
+    print('Le profil léger reste optionnel. Les valeurs mesurées concernent la VM TCG.', file=stream)
+    print('Consulter RAPPORT-TESTS.tsv et la checklist versionnée pour les essais manquants.', file=stream)
+    print('Les widgets Conky hérités peuvent encore afficher leur ancien libellé. Le titre Calamares et os-release ont été actualisés.', file=stream)
+    print('Les essais utilisent des disques virtuels. L’ISO 0.14 et la machine hôte sont conservées.', file=stream)

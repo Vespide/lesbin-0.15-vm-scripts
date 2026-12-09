@@ -5,12 +5,17 @@ root=/2tb/anasoft/LesBin/0.15
 name=$1; port=$2; p="$root/preuves/vm-$name"
 mkdir -p "$p"
 ssh=("$d/ssh-vm.sh" "$port" anon)
+ready=0
 for i in {1..120}; do
-    if "${ssh[@]}" 'grep -Fx '''VERSION_ID="0.15"''' /etc/os-release' >/dev/null 2>&1; then
+    if "${ssh[@]}" '(. /etc/os-release; test "$VERSION_ID" = 0.15)' >/dev/null 2>&1; then
+        ready=1
         break
     fi
     sleep 2
 done
+if [[ "$ready" != 1 ]]; then
+    exit 1
+fi
 for script in test-restauration-vm.sh test-deb-vm.sh; do
     "${ssh[@]}" "umask 077; cat > /tmp/$script" < "$d/$script" || exit 1
 done
