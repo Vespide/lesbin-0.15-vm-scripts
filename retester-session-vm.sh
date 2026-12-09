@@ -3,7 +3,7 @@ set -u
 d=$(dirname -- "$(realpath -e -- "$0")")
 root=/2tb/anasoft/LesBin/0.15
 p="$root/preuves/vm-$1"
-ssh=("$d/ssh-vm.sh" "$2" anon)
+ssh=("$d/ssh-vm.sh" "$2" "${3:-anon}")
 printf 'test\tétat\tpreuve\n' >"$p/session-retest.tsv"
 session='pid=$(pgrep -u "$(id -u)" -x cinnamon | head -1); test -n "$pid" || exit 1; export DISPLAY=:0; for k in DBUS_SESSION_BUS_ADDRESS XAUTHORITY XDG_RUNTIME_DIR; do v=$(tr "\000" "\n" < /proc/$pid/environ | sed -n "s/^$k=//p"); [ -n "$v" ] && export "$k=$v"; done;'
 for i in {1..100}; do
