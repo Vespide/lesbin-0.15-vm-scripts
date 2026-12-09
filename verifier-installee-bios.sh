@@ -3,8 +3,9 @@
 # Lecture seule : nbd en -r, montages ro, aucun accès aux disques de l'hôte.
 set -uo pipefail
 root=/2tb/anasoft/LesBin/0.15
-img=$root/preuves/vm-bios-install/bios.qcow2
-out=$root/preuves/vm-bios-install/verification-installee.txt
+proof=$root/preuves/${BIOS_PROOF:-vm-bios-install}
+img=$proof/bios.qcow2
+out=$proof/verification-installee.txt
 nbd=/dev/nbd0
 cleanup() {
     sudo -n umount /mnt/bios-boot /mnt/bios-root 2>/dev/null

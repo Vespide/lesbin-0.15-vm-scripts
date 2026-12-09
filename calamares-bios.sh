@@ -5,8 +5,8 @@
 set -euo pipefail
 d=$(dirname -- "$(realpath -e -- "$0")")
 root=/2tb/anasoft/LesBin/0.15
-proof="$root/preuves/vm-bios-install"
-remote=("$d/ssh-vm.sh" 22031 anon)
+proof="$root/preuves/${BIOS_PROOF:-vm-bios-install}"
+remote=("$d/ssh-vm.sh" "${BIOS_VM_PORT:-22031}" anon)
 environment='export DISPLAY=:3 XAUTHORITY=/tmp/lesbin-xvfb-3.auth;'
 guard='test "$(sudo cat /sys/class/dmi/id/product_serial)" = lesbin-ssh-test &&
     grep -q "root=live:" /proc/cmdline &&
