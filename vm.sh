@@ -36,10 +36,19 @@ cpu=max
 if [[ ${LESBIN_VM_AVX:-on} == off ]]; then
     cpu=max,avx=off,avx2=off
 fi
-start=$(date -Ins)
-printf '%s\t%s\t%s\n' "$start" "$mode" "$iso" >>"$run/demarrages.tsv"
+case ${LESBIN_VM_VIDEO:-std} in
+    std) video=(-vga std) ;;
+    virtio) video=(-vga none -device virtio-vga) ;;
+    *) exit 2 ;;
+esac
+phase=${5:-live}
+media_source=$iso
+if [[ $phase == installed ]]; then
+    media_source="$run/test.qcow2"
+fi
+printf '%s\t%s\t%s\t%s\n' "$(date -Ins)" "$mode" "$media_source" "$phase" >>"$run/demarrages.tsv"
 exec "$qemu" -L "$tool/share/qemu" -machine q35 -accel tcg,thread=multi -cpu "$cpu" -smp "$cpus" -m "$ram" \
-    "${firmware[@]}" "${disk[@]}" "${media[@]}" -smbios type=1,serial=lesbin-ssh-test -vga std \
+    "${firmware[@]}" "${disk[@]}" "${media[@]}" -smbios type=1,serial=lesbin-ssh-test "${video[@]}" \
     -nic "user,model=e1000,hostfwd=tcp:127.0.0.1:$port-:22" -display none \
     -qmp "unix:$run/qmp,server=on,wait=off" -serial "file:$run/serial.log" \
     -audiodev none,id=audio -device ich9-intel-hda -device hda-duplex,audiodev=audio \
