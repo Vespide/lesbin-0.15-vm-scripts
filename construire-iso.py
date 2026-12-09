@@ -106,7 +106,7 @@ def zstd_files(root, scratch):
                                         digest(source) != entry['sha256']):
                 raise ValueError(f'Empreinte de paquet invalide : {target}')
             if category == 'links' and (not source.is_symlink() or
-                                        os.readlink(source) != entry['target']):
+                                        os.path.normpath(target.parent/os.readlink(source)) != entry['target']):
                 raise ValueError(f'Lien de paquet invalide : {target}')
             files[str(target)] = source
     return files
