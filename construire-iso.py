@@ -20,6 +20,8 @@ parser.add_argument('--reprendre-racine', action='store_true',
                     help='réutiliser la précédente copie ext4 vérifiée de cette reconstruction')
 parser.add_argument('--dossier-sortie', type=Path,
                     help='dossier destiné à une nouvelle candidate, sans remplacer la livraison')
+parser.add_argument('--zstd-xbps', type=Path,
+                    help='racine XBPS isolée contenant Zstandard installé depuis le dépôt signé')
 args = parser.parse_args()
 base = Path('/2tb/anasoft/LesBin')
 work = base/'0.15'
@@ -48,6 +50,12 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def integrity(source):
+    if source.is_symlink():
+        return sha(os.readlink(source).encode()).hexdigest()
+    return digest(source)
+
+
 def quote(path):
     value = str(path)
     if any(char in value for char in '\r\n"'):
@@ -68,6 +76,40 @@ def loader_report(media, target):
     if not ('LESBIN_LIVE' in result and re.search(r'boot img.*BIOS', result) and
             re.search(r'boot img.*UEFI', result)):
         raise ValueError(f'Tables d’amorçage BIOS/UEFI incomplètes pour {media}')
+
+
+def zstd_files(root, scratch):
+    """Importe uniquement les fichiers du paquet et sa transaction XBPS."""
+    database = root/'var/db/xbps'
+    packages = list(database.glob('pkgdb-*.plist'))
+    if len(packages) != 1:
+        raise ValueError(f'Base XBPS ambigüe : {database}')
+    db = packages[0]
+    original = scratch/db.name
+    original.unlink(missing_ok=True)
+    debug(f'dump /var/db/xbps/{db.name} {quote(original)}', image)
+    before = plistlib.loads(original.read_bytes())
+    after = plistlib.loads(db.read_bytes())
+    package = after.pop('zstd', {})
+    if before != after or package.get('state') != 'installed':
+        raise ValueError('La transaction isolée doit ajouter uniquement Zstandard.')
+    manifest = database/'.zstd-files.plist'
+    lists = plistlib.loads(manifest.read_bytes())
+    files = {f'/var/db/xbps/{db.name}': db, '/var/db/xbps/.zstd-files.plist': manifest}
+    for category in ('files', 'links'):
+        for entry in lists.get(category, []):
+            target = Path(entry['file'])
+            if not target.is_absolute() or '..' in target.parts:
+                raise ValueError(f'Chemin de paquet invalide : {target}')
+            source = root/target.relative_to('/')
+            if category == 'files' and (not source.is_file() or source.is_symlink() or
+                                        digest(source) != entry['sha256']):
+                raise ValueError(f'Empreinte de paquet invalide : {target}')
+            if category == 'links' and (not source.is_symlink() or
+                                        os.readlink(source) != entry['target']):
+                raise ValueError(f'Lien de paquet invalide : {target}')
+            files[str(target)] = source
+    return files
 
 
 def main():
@@ -94,6 +136,8 @@ def main():
         export.write_bytes(subprocess.check_output(['git','-C',repo,'show',f'{version}:{path}']))
         export.chmod(int(gitmode[-3:],8))
         files[target] = export
+    if args.zstd_xbps:
+        files.update(zstd_files(args.zstd_xbps.resolve(), exported))
     root.mkdir(exist_ok=True)
     staging.parent.mkdir(exist_ok=True)
     if args.reprendre_racine:
@@ -111,6 +155,11 @@ def main():
     for target, source in sorted(files.items()):
         if 'Inode:' in debug('stat '+quote(target), staging).stdout.decode(errors='replace'):
             statements.append(f'rm {quote(target)}')
+        if source.is_symlink():
+            statements.append(f'symlink {quote(target)} {quote(os.readlink(source))}')
+            statements += [f'set_inode_field {quote(target)} uid 0',
+                           f'set_inode_field {quote(target)} gid 0']
+            continue
         mode = stat.S_IMODE(source.stat().st_mode) & 0o755
         statements += [f'write {quote(source)} {quote(target)}',
                        f'set_inode_field {quote(target)} mode 0{0o100000 | mode:o}',
@@ -122,6 +171,11 @@ def main():
     with tempfile.TemporaryDirectory(dir=build, prefix='verification-') as tmp:
         tmp = Path(tmp)
         for target, source in sorted(files.items()):
+            if source.is_symlink():
+                info = debug(f'stat {quote(target)}', staging).stdout.decode(errors='replace')
+                if f'Fast link dest: "{os.readlink(source)}"' not in info:
+                    raise ValueError(f'Vérification du lien échouée : {target}')
+                continue
             actual = tmp/'file'
             actual.unlink(missing_ok=True)
             debug(f'dump {quote(target)} {quote(actual)}', staging)
@@ -139,7 +193,7 @@ def main():
         f'{key}\t{data.get("pkgver", "")}\t{data.get("architecture", "")}\n'
         for key, data in sorted(packages.items()) if isinstance(data, dict) and 'pkgver' in data))
     (delivery/'manifeste-overlay.tsv').write_text('chemin\tsha256\n'+''.join(
-        f'{target}\t{digest(source)}\n' for target, source in sorted(files.items())))
+        f'{target}\t{integrity(source)}\n' for target, source in sorted(files.items())))
     cmd('e2fsck', '-fn', staging)
     squash = build/'squashfs-0.15.img'
     squash.unlink(missing_ok=True)
