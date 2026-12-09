@@ -67,6 +67,11 @@ for title, token, *parts in [
         checks[title] = ('FAIL', 'preuves/vm-uefi-install/deb-native.log')
     else:
         checks[title] = ('SKIP', ', '.join(f'preuves/{part}' for part in parts))
+corrected = root/'candidate-cache-zstd/preuves/verification-iso.log'
+if corrected.is_file() and corrected.read_text().strip() == 'lesbin-0.15-x86_64.iso: OK':
+    checks['SHA-256 ISO corrigée'] = ('PASS', str(corrected.relative_to(root)))
+corrected_live = find('PASS démarrage UEFI de la candidate corrigée', 'vm-corrigee-uefi/candidate-corrigee.log')
+checks['Live UEFI ISO corrigée et zstd'] = ('PASS', corrected_live) if corrected_live else ('SKIP', 'preuves/vm-corrigee-uefi/candidate-corrigee.log')
 checks['.deb natif sur la première image sans zstd'] = ('FAIL', 'preuves/vm-uefi-install/deb-native-zstd-absent.log')
 checks['Installation Calamares BIOS'] = ('SKIP','Amorçage BIOS live validé. Installation BIOS non exécutée.')
 checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
