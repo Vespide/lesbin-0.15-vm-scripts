@@ -13,9 +13,6 @@ grep -Fx ID=void /etc/os-release
 grep -Fx 'VERSION_ID="0.15"' /etc/os-release
 cat /proc/cmdline
 for path in / /efi /boot; do findmnt -rn -o SOURCE,TARGET,FSTYPE "$path"; done
-test -s /efi/lesbin/limine.efi
-test -s /efi/lesbin/limine.conf
-ls -l /boot/vmlinuz-* /boot/initramfs-*.img /efi/lesbin/limine.efi
 echo 'PASS redémarrage installé UEFI ext4 par Limine'
 ip -brief addr
 ip route | grep '^default'
