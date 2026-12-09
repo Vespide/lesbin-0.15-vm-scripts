@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import socket
+import sys
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -38,5 +39,16 @@ with socket.socket(socket.AF_UNIX) as sock:
                 parser.error('Nom de capture .ppm invalide.')
             execute('screendump', {'filename': str(output)})
             print(output)
+        elif args.commande == 'saisir':
+            value = sys.stdin.read()
+            aliases = {' ': 'spc', '\n': 'ret', '-': 'minus', '/': 'slash', '.': 'dot'}
+            if len(value) > 160 or any(key not in aliases and key not in 'abcdefghijklmnopqrstuvwxyz0123456789' for key in value):
+                parser.error('Caractères hors du clavier de test.')
+            for key in value:
+                code = {'type': 'qcode', 'data': aliases.get(key, key)}
+                execute('input-send-event', {'events': [
+                    {'type': 'key', 'data': {'down': True, 'key': code}},
+                    {'type': 'key', 'data': {'down': False, 'key': code}},
+                ]})
         else:
             print(json.dumps(execute(args.commande, json.loads(args.paramètres))))
