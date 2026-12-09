@@ -116,9 +116,14 @@ def test(run):
             writer.writerow([run, stage+'-fenêtre-absente', '', '', '', '', ''])
         measure(stage+'-navigation', run)
         for window in opened:
-            subprocess.run(['xdotool', 'windowactivate', '--sync', window, 'key', 'alt+F4'],
-                           timeout=7, capture_output=True, check=False)
+            try:
+                subprocess.run(['xdotool', 'windowclose', window], timeout=5,
+                               capture_output=True, check=False)
+            except subprocess.TimeoutExpired:
+                continue
         time.sleep(4)
+        if opened & windows():
+            writer.writerow([run, stage+'-fermeture-non-confirmée', '', '', '', '', ''])
         measure(stage+'-après-fermeture', run)
     sys.stdout.flush()
 

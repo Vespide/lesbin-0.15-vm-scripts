@@ -8,7 +8,7 @@ p="$root/preuves/vm-$name"
 mkdir -p "$p"
 ssh=("$d/ssh-vm.sh" "$port" anon)
 "$d/valider-live.sh" "$name" "$port"
-[[ "$name" == finale-uefi ]] || exit 0
+[[ "$name" == finale-uefi || "$name" == uefi-install ]] || exit 0
 for script in test-restauration-vm.sh test-deb-vm.sh; do
     "${ssh[@]}" "umask 077; cat > /tmp/$script" < "$d/$script"
 done
