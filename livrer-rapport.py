@@ -105,9 +105,13 @@ checks['Rendu Cinnamon 2D en VM installée'] = (
     ('PASS', 'preuves/vm-reprise-uefi/console-cinnamon2d-deverrouillee.png')
     if (proof/'vm-reprise-uefi/bureau-2d-vérifié.txt').is_file() else ('SKIP', '')
 )
-restored = find('PASS restauration intégrale puis redémarrage', 'vm-reprise-secours/redémarrage-restauré.log')
+restored = find('PASS demarrage du clone restaure et contenu verifie', 'vm-reprise-secours/redemarrage-restaure.log')
 checks['Restauration intégrale suivie d’un redémarrage'] = (
     ('PASS', restored) if restored else ('SKIP', 'Restauration ext4/Btrfs validée sur volumes de test montés en VM.')
+)
+offline = find('PASS restauration hors ligne du système installé', 'vm-reprise-secours/restauration-système.log')
+checks['Restauration hors ligne du système installé'] = (
+    ('PASS', offline) if offline else ('SKIP', 'preuves/vm-reprise-secours/restauration-système.log')
 )
 checks['miniHud dans un jeu Vulkan'] = ('SKIP','AppImage 0.5 repérée sur le média de base. Surcouche en jeu non testée.')
 checks['Reconstruction complète void-mklive depuis les dépôts'] = ('SKIP','ISO mklive 0.14 reconstruite à partir de son image de système vérifiée.')
