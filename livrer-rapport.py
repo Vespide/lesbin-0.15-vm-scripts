@@ -7,10 +7,12 @@ from pathlib import Path
 root = Path('/2tb/anasoft/LesBin/0.15')
 deliver = root/'livraison'
 proof = root/'preuves'
-candidate = root/'candidate-cache-zstd'
-iso_verification = candidate/'preuves/verification-iso.log'
-if not iso_verification.is_file() or iso_verification.read_text().strip() != 'lesbin-0.15-x86_64.iso: OK':
-    candidate = deliver
+candidate = deliver
+for image_dir in (root/'candidate-boot-info', root/'candidate-cache-zstd'):
+    verified = image_dir/'preuves/verification-iso.log'
+    if verified.is_file() and verified.read_text().strip() == 'lesbin-0.15-x86_64.iso: OK':
+        candidate = image_dir
+        break
 iso = json.loads((candidate/'iso.json').read_text())
 
 
@@ -76,6 +78,20 @@ if corrected.is_file() and corrected.read_text().strip() == 'lesbin-0.15-x86_64.
     checks['SHA-256 ISO corrigée'] = ('PASS', str(corrected.relative_to(root)))
 corrected_live = find('PASS démarrage UEFI de la candidate corrigée', 'vm-corrigee-uefi/candidate-corrigee.log')
 checks['Live UEFI ISO corrigée et zstd'] = ('PASS', corrected_live) if corrected_live else ('SKIP', 'preuves/vm-corrigee-uefi/candidate-corrigee.log')
+changes = 'vm-reprise-uefi/limine-kernel-actions.log'
+for title, token in (
+    ('Protection du noyau en UEFI installé', 'PASS protection réelle du noyau actif'),
+    ('Sauvegarde et restauration Limine sur le FAT installé', 'PASS sauvegarde et restauration Limine'),
+):
+    location = find(token, changes)
+    checks[title] = ('PASS', location) if location else ('SKIP', f'preuves/{changes}')
+installed = statuses('reprise-uefi')
+for label, probe in [('Cinnamon lance son gestionnaire de fenêtres', 'cinnamon'), ('PipeWire installé et sortie virtuelle', 'audio')]:
+    checks[label] = installed.get(probe, ('SKIP', ''))
+checks['Rendu graphique Cinnamon sur VGA QEMU standard'] = (
+    ('FAIL', 'preuves/vm-reprise-uefi/console-cinnamon-redessin.png')
+    if (proof/'vm-reprise-uefi/console-cinnamon-redessin.png').is_file() else ('SKIP', '')
+)
 checks['.deb natif sur la première image sans zstd'] = ('FAIL', 'preuves/vm-uefi-install/deb-native-zstd-absent.log')
 checks['Installation Calamares BIOS'] = ('SKIP','Amorçage BIOS live validé. Installation BIOS non exécutée.')
 checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
