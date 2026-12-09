@@ -7,7 +7,11 @@ from pathlib import Path
 root = Path('/2tb/anasoft/LesBin/0.15')
 deliver = root/'livraison'
 proof = root/'preuves'
-iso = json.loads((deliver/'iso.json').read_text())
+candidate = root/'candidate-cache-zstd'
+iso_verification = candidate/'preuves/verification-iso.log'
+if not iso_verification.is_file() or iso_verification.read_text().strip() != 'lesbin-0.15-x86_64.iso: OK':
+    candidate = deliver
+iso = json.loads((candidate/'iso.json').read_text())
 
 
 def text(relative):
@@ -49,10 +53,10 @@ for title, token, *parts in [
         ('Cinq modules et annulation GTK','PASS gaming GTK3/Cinnamon','tests-gtk.log'),
         ('Restauration fichiers ext4','PASS restauration de fichiers réelle ext4','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
         ('Restauration fichiers Btrfs','PASS restauration de fichiers réelle btrfs','vm-uefi-install/restauration.log','vm-candidate/restauration.log'),
-        ('.deb Podman rootless Ubuntu','PASS .deb Ubuntu APT','vm-uefi-install/deb.log'),
-        ('.deb conversion native après ajout de zstd','PASS .deb natif XBPS','vm-uefi-install/deb-native-zstd-valider.log','vm-uefi-install/deb-native.log','vm-uefi-install/deb.log'),
-        ('Installation Calamares UEFI','PASS installation Calamares','vm-uefi-sans-avx/installation-résultat.txt','vm-uefi-install/installation-résultat.txt'),
-        ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-uefi-sans-avx/redémarrage-résultat.txt','vm-uefi-install/redémarrage-résultat.txt'),
+        ('.deb Podman rootless Ubuntu','PASS .deb Ubuntu APT','vm-reprise-uefi/deb.log','vm-uefi-install/deb.log'),
+        ('.deb conversion native après ajout de zstd','PASS .deb natif XBPS','vm-reprise-uefi/deb.log','vm-uefi-install/deb-native-zstd-valider.log','vm-uefi-install/deb-native.log','vm-uefi-install/deb.log'),
+        ('Installation Calamares UEFI','PASS installation Calamares','vm-reprise-uefi/installation-résultat.txt','vm-uefi-sans-avx/installation-résultat.txt','vm-uefi-install/installation-résultat.txt'),
+        ('Redémarrage UEFI du système installé','PASS redémarrage installé','vm-reprise-uefi/redémarrage-résultat.txt','vm-uefi-sans-avx/redémarrage-résultat.txt','vm-uefi-install/redémarrage-résultat.txt'),
         ('OpenGL physique sous 0.14','OpenGL renderer string: NVIDIA','gaming-materiel-hote.txt'),
         ('Profil léger et retour standard','Profil standard restauré','vm-base/retour-profil.log'),
 ]:
@@ -78,7 +82,10 @@ checks['SMB en VM'] = ('SKIP','Aucun partage de test disponible.')
 checks['Imprimante et USB matériel'] = ('SKIP','Périphériques physiques non attribués à la VM.')
 checks['Changement réel de noyau avec NVIDIA DKMS'] = ('SKIP','Matrice sur matériel dédié manquante.')
 checks['Steam et sessions de jeux représentatifs dans la candidate'] = ('SKIP','Aucun compte de jeu de test ni GPU physique attribué.')
-checks['Restauration intégrale suivie d’un redémarrage'] = ('SKIP','Restauration ext4/Btrfs validée sur volumes de test montés en VM.')
+restored = find('PASS restauration intégrale puis redémarrage', 'vm-reprise-uefi/restauration-système.log')
+checks['Restauration intégrale suivie d’un redémarrage'] = (
+    ('PASS', restored) if restored else ('SKIP', 'Restauration ext4/Btrfs validée sur volumes de test montés en VM.')
+)
 checks['miniHud réempaqueté'] = ('SKIP','Distribution locale 0.5 détectée sur l’hôte, sources absentes du dépôt.')
 checks['Reconstruction complète void-mklive depuis les dépôts'] = ('SKIP','ISO mklive 0.14 reconstruite à partir de son image de système vérifiée.')
 
@@ -89,9 +96,10 @@ with (deliver/'RAPPORT-TESTS.tsv').open('w',newline='') as stream:
 
 with (deliver/'RAPPORT-LIVRAISON.txt').open('w') as stream:
     print('LesBin 0.15 — Candidate locale', file=stream)
+    print(f'Chemin {candidate/iso["fichier"]}', file=stream)
     for name,value in iso.items():
         print(f'{name} {value}', file=stream)
-    print(f'Paquets enregistrés : {len((deliver/"manifeste-paquets.tsv").read_text().splitlines())-1}.', file=stream)
+    print(f'Paquets enregistrés : {len((candidate/"manifeste-paquets.tsv").read_text().splitlines())-1}.', file=stream)
     print('La source du build appartient à la branche locale lesbin-0.15.', file=stream)
     print('Le profil léger reste optionnel. Les valeurs mesurées concernent la VM TCG.', file=stream)
     print('Consulter RAPPORT-TESTS.tsv et la checklist versionnée pour les essais manquants.', file=stream)
